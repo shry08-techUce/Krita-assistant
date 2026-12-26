@@ -18,6 +18,11 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     openai_model: str = "gpt-4.1-mini"
     openai_vision_model: str = "gpt-4.1-mini"
+    ai_provider: str = "openai"
+    openai_image_model: str = "gpt-image-1"
+    local_ai_base_url: str | None = None
+    local_ai_api_key: SecretStr | None = None
+    local_ai_model: str | None = None
     api_host: str = "127.0.0.1"
     api_port: int = Field(default=8001, ge=1, le=65535)
     request_timeout_seconds: float = Field(default=60.0, gt=0, le=300)
@@ -28,12 +33,27 @@ class Settings(BaseSettings):
     max_reference_images: int = Field(default=3, ge=0, le=10)
     max_session_messages: int = Field(default=40, ge=2)
     context_storage_path: Path = PACKAGE_DIR / "storage" / "projects"
+    asset_storage_path: Path = PACKAGE_DIR / "storage" / "assets"
+    job_storage_path: Path = PACKAGE_DIR / "storage" / "jobs"
+    ffmpeg_path: str = "ffmpeg"
+    blender_path: str | None = None
+    allow_destructive_operations: bool = False
 
     @field_validator("context_storage_path", mode="before")
     @classmethod
     def resolve_context_storage_path(cls, value: str | Path) -> Path:
         if not str(value).strip():
             raise ValueError("context_storage_path cannot be empty")
+        path = Path(value)
+        if not path.is_absolute():
+            path = PACKAGE_DIR.parent / path
+        return path.resolve()
+
+    @field_validator("asset_storage_path", "job_storage_path", mode="before")
+    @classmethod
+    def resolve_storage_paths(cls, value: str | Path) -> Path:
+        if not str(value).strip():
+            raise ValueError("storage paths cannot be empty")
         path = Path(value)
         if not path.is_absolute():
             path = PACKAGE_DIR.parent / path

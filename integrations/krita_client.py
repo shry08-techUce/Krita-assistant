@@ -3,7 +3,7 @@ import mimetypes
 import uuid
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 from urllib.request import Request, urlopen
 
 
@@ -37,6 +37,40 @@ class KritaAPIClient:
     def chat(self, payload: dict[str, object]) -> dict[str, object]:
         return self._request_json("POST", "/chat", payload)
 
+    def save_project_context(self, payload: dict[str, object]) -> dict[str, object]:
+        return self._request_json("POST", "/project/context", payload)
+
+    def get_project_context(self, project_id: str) -> dict[str, object]:
+        return self._request_json("GET", f"/project/context/{project_id}")
+
+    def create_job(self, project_id: str, operation: str) -> dict[str, object]:
+        return self._request_json(
+            "POST",
+            f"/jobs?project_id={quote(project_id, safe='')}&operation={quote(operation, safe='')}",
+        )
+
+    def get_job(self, job_id: str) -> dict[str, object]:
+        return self._request_json("GET", f"/jobs/{job_id}")
+
+    def cancel_job(self, job_id: str) -> dict[str, object]:
+        return self._request_json("POST", f"/jobs/{job_id}/cancel")
+
+    def analyze_storyboard(
+        self,
+        image_path: str | Path,
+        *,
+        project_id: str = "agnishakti",
+        prompt: str = "Analyze the storyboard for shot clarity and continuity.",
+        document_metadata: dict[str, object] | None = None,
+    ) -> dict[str, object]:
+        return self._multipart_image(
+            "/storyboard/analyze",
+            image_path,
+            project_id=project_id,
+            prompt=prompt,
+            document_metadata=document_metadata,
+        )
+
     def analyze_canvas(
         self,
         image_path: str | Path,
@@ -44,6 +78,23 @@ class KritaAPIClient:
         project_id: str = "agnishakti",
         prompt: str = "Review the canvas and provide constructive production feedback.",
         document_metadata: dict[str, object] | None = None,
+    ) -> dict[str, object]:
+        return self._multipart_image(
+            "/vision/analyze",
+            image_path,
+            project_id=project_id,
+            prompt=prompt,
+            document_metadata=document_metadata,
+        )
+
+    def _multipart_image(
+        self,
+        endpoint: str,
+        image_path: str | Path,
+        *,
+        project_id: str,
+        prompt: str,
+        document_metadata: dict[str, object] | None,
     ) -> dict[str, object]:
         path = Path(image_path)
         try:
@@ -75,7 +126,7 @@ class KritaAPIClient:
         body.extend(f"--{boundary}--\r\n".encode("ascii"))
         return self._request(
             "POST",
-            "/vision/analyze",
+            endpoint,
             bytes(body),
             content_type=f"multipart/form-data; boundary={boundary}",
         )

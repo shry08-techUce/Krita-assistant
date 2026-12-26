@@ -62,6 +62,10 @@ The API binds to `127.0.0.1:8001` by default. Configuration is read from
 private and do not send the OpenAI API key from Krita. The API key remains on
 the backend.
 
+Asset files, sequence metadata, and job state are stored locally under
+`storage/assets`, `storage/assets/<project>/sequences`, and `storage/jobs`.
+Original Krita artwork is never overwritten by backend asset operations.
+
 ## Configuration
 
 | Variable | Default | Description |
@@ -79,6 +83,16 @@ the backend.
 | `MAX_REFERENCE_IMAGES` | `3` | Maximum reference images per vision request |
 | `MAX_SESSION_MESSAGES` | `40` | Bounded stored conversation history |
 | `CONTEXT_STORAGE_PATH` | `agnishakti_ai/storage/projects` | Local JSON context directory |
+| `ASSET_STORAGE_PATH` | `agnishakti_ai/storage/assets` | Character, pose, generated, and sequence assets |
+| `JOB_STORAGE_PATH` | `agnishakti_ai/storage/jobs` | Persisted asynchronous job state |
+| `AI_PROVIDER` | `openai` | `openai` or an OpenAI-compatible `local` image provider |
+| `OPENAI_IMAGE_MODEL` | `gpt-image-1` | OpenAI image-generation model |
+| `LOCAL_AI_BASE_URL` | unset | OpenAI-compatible local provider base URL |
+| `LOCAL_AI_API_KEY` | unset | Optional local provider API key |
+| `LOCAL_AI_MODEL` | unset | Optional local image-generation model |
+| `FFMPEG_PATH` | `ffmpeg` | Executable name or absolute FFmpeg path |
+| `BLENDER_PATH` | unset | Reserved optional Blender executable path |
+| `ALLOW_DESTRUCTIVE_OPERATIONS` | `false` | Enables destructive-operation policy checks |
 
 Model defaults are centralized in configuration and can be changed without
 editing application code. Select models available to your OpenAI account.
@@ -103,6 +117,18 @@ Pydantic-validated `response`. Errors use the same envelope with
 | `POST /project/context` | Create or replace explicit project context |
 | `GET /project/context/{project_id}` | Retrieve saved project context |
 | `POST /project/session` | Append one message or clear saved session history |
+| `POST /assets/upload` | Store a validated PNG/JPEG character or animation asset |
+| `GET /assets/{project_id}` | List stored project assets |
+| `POST /animation/image` | Generate an image through OpenAI or an OpenAI-compatible local provider |
+| `POST /animation/sequence/prepare` | Normalize ordered assets into a numbered Krita-import sequence |
+| `GET /animation/sequence/{project_id}/{sequence_id}` | Retrieve sequence frame metadata |
+| `POST /animation/export` | Export MP4, GIF, or WebM with FFmpeg |
+| `POST /jobs` | Create a persistent background job |
+| `POST /jobs/{job_id}/start` | Start a job and record progress |
+| `GET /jobs/{job_id}` | Retrieve job status and result |
+| `POST /jobs/{job_id}/cancel` | Cancel a job |
+| `POST /jobs/{job_id}/retry` | Retry a failed or cancelled job |
+| `WS /jobs/ws/{job_id}` | Stream persisted job progress |
 
 ### JSON examples
 
@@ -179,6 +205,14 @@ result = client.analyze_canvas(
 
 The bridge client accepts loopback HTTP URLs only. Use it from a background
 worker in a GUI plugin. The current Docker does not call this client.
+
+### Image generation providers
+
+OpenAI image generation requires `OPENAI_API_KEY` and an available image model
+(default `gpt-image-1`). Set `AI_PROVIDER=local` and `LOCAL_AI_BASE_URL` to use
+an OpenAI-compatible local image endpoint. The local endpoint must implement
+`POST /v1/images/generations` and return base64 image data. No external provider
+is called by the test suite.
 
 ## Testing
 

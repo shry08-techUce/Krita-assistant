@@ -51,3 +51,26 @@ class APIEnvelope(BaseModel, Generic[ResponseT]):
     module: str
     project_id: str | None = None
     response: ResponseT
+
+
+class JobState(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str
+    project_id: str
+    operation: str
+    status: str
+    progress: int = Field(default=0, ge=0, le=100)
+    result: dict[str, object] | None = None
+    error: str | None = None
+    retry_count: int = Field(default=0, ge=0)
+
+
+class AssetMetadata(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    asset_id: str
+    project_id: str
+    filename: str
+    content_type: str
+    size_bytes: int = Field(ge=0)
